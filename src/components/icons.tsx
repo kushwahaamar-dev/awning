@@ -17,12 +17,6 @@ export const Mic = ({ className = "size-4" }: Props) => (
   </svg>
 );
 
-export const Chevron = ({ className = "size-4" }: Props) => (
-  <svg {...base} className={className}>
-    <path d="m6 3.5 4.5 4.5L6 12.5" />
-  </svg>
-);
-
 export const Sun = ({ className = "size-4" }: Props) => (
   <svg {...base} className={className}>
     <circle cx="8" cy="8" r="2.75" />
