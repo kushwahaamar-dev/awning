@@ -1,8 +1,10 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import useSWR from "swr";
 import type { Proof, Trace } from "@/app/api/proof/route";
 import { ago } from "@/lib/format";
+import { proofRefreshMs } from "@/lib/refresh";
 import { External } from "./icons";
 
 export type Timed = Trace & { when: string };
@@ -22,8 +24,11 @@ async function fetchProof(url: string): Promise<TimedProof> {
   };
 }
 
-/** What has really happened on the chain so far. Undefined until it has been read. The landing page and the proof page share the one reading. */
-export const useProof = () => useSWR("/api/proof", fetchProof, { refreshInterval: 30_000, revalidateOnFocus: false }).data;
+/** What has really happened on the chain so far. Undefined until it has been read. The landing page and the proof page share the one reading; only the proof page keeps it fresh. */
+export function useProof() {
+  const pathname = usePathname();
+  return useSWR("/api/proof", fetchProof, { refreshInterval: proofRefreshMs(pathname), revalidateOnFocus: false }).data;
+}
 
 /** The way to where something on the chain can be checked. Nothing where the chain has no explorer. */
 export function Receipt({ href }: { href: string | null }) {
