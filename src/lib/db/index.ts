@@ -28,7 +28,11 @@ async function connect(): Promise<Db> {
 const globals = globalThis as { awningDb?: Promise<Db> };
 
 export function getDb(): Promise<Db> {
-  return (globals.awningDb ??= connect());
+  // A connection that failed is not kept: two instances migrating at once can make one fail, and it should try again.
+  return (globals.awningDb ??= connect().catch((error) => {
+    globals.awningDb = undefined;
+    throw error;
+  }));
 }
 
 export * from "./schema";

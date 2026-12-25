@@ -63,6 +63,21 @@ export const ledger = pgTable(
   (t) => [index().on(t.owner, t.blockNumber)],
 );
 
+/**
+ * How far the chain has been read, so a fresh instance carries on from there instead of from the newest
+ * stored event. One row per chain and mandate, so a position from another deployment is never used.
+ */
+export const scanState = pgTable(
+  "scan_state",
+  {
+    chainId: integer().notNull(),
+    mandate: text().notNull(),
+    scannedTo: bigint({ mode: "number" }).notNull(),
+    at: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.chainId, t.mandate] })],
+);
+
 export const odds = pgTable(
   "odds",
   {
