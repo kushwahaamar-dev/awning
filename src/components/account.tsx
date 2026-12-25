@@ -1,10 +1,12 @@
 "use client";
 
 import { createContext, useContext, useSyncExternalStore, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import useSWR from "swr";
 import type { Address } from "viem";
 import { SESSION_HEADER } from "@/lib/api/session-message";
 import { deviceAddress, sessionToken } from "@/lib/chain/device";
+import { accountRefreshMs } from "@/lib/refresh";
 import type { Allowance, PoolState } from "@/lib/chain/server";
 import type { CoverStatus, DecisionFacts, DecisionKind, Order } from "@/lib/db/schema";
 import type { Exposure } from "@/lib/hedge/exposure";
@@ -66,7 +68,6 @@ type AccountState = {
 };
 
 const AccountContext = createContext<AccountState | null>(null);
-const REFRESH_MS = 5_000;
 
 async function fetchAccount(url: string): Promise<Account> {
   const res = await fetch(url, { headers: { [SESSION_HEADER]: await sessionToken() } });
@@ -80,8 +81,9 @@ const never = () => () => {};
 export function AccountProvider({ children }: { children: ReactNode }) {
   // The device key only exists in the browser, so there is no owner during server rendering.
   const owner = useSyncExternalStore(never, deviceAddress, () => null);
+  const pathname = usePathname();
   const { data, error, mutate } = useSWR(owner && `/api/account?owner=${owner}`, fetchAccount, {
-    refreshInterval: REFRESH_MS,
+    refreshInterval: accountRefreshMs(pathname),
     keepPreviousData: true,
   });
 
