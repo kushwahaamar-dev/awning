@@ -28,7 +28,7 @@ export async function requireOwner(request: Request, owner: Address) {
   // The device picks the expiry, so the server caps how far ahead it will honour one.
   if (session.expires <= now || session.expires > now + MAX_SESSION_SECONDS) throw new Unauthorized("The session has expired.");
 
-  // Through the chain client, so a smart-account owner (ERC-1271) verifies the same way an ordinary key does.
-  const valid = await publicClient.verifyMessage({ address: owner, message: sessionMessage(owner, session.expires), signature: session.signature });
+  // An ordinary key is recovered locally. Anything that does not match goes to the chain client, so a smart-account owner (ERC-1271) still verifies.
+  const valid = await publicClient.verifyMessage({ address: owner, message: sessionMessage(owner, session.expires), signature: session.signature, mode: "eoa" });
   if (!valid) throw new Unauthorized("The session signature doesn’t match this account.");
 }
