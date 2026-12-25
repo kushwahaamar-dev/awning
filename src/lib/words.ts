@@ -29,7 +29,6 @@ export const REFUSAL: Record<BlockReason, string> = {
 
 type Args = Record<string, string | number | boolean>;
 
-/** One mandate event as a sentence the owner can read. */
 export function describeEvent(kind: string, a: Args): { text: string; refused?: boolean } {
   const money = (key: string) => cents(a[key] as number);
   switch (kind) {

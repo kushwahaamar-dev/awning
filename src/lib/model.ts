@@ -52,7 +52,6 @@ export async function ask<T>({ system, turns, shape, maxTokens }: { system: stri
   const started = Date.now();
   const left = () => GIVE_UP_MS - (Date.now() - started);
 
-  /** Each model in turn, until one answers or the time is up. */
   async function goDownTheList(): Promise<T | undefined> {
     for (const model of MODELS) {
       if (left() < 2_000) return undefined;

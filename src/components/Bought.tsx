@@ -10,7 +10,6 @@ import { Sketch } from "./Sketch";
 
 export type Purchase = { plan: CoverPlan; premium: number; payout: number; txHash: string };
 
-/** The moment after buying: what the owner now holds, where the money is, and what happens next. */
 export function Bought({ purchase, onAgain }: { purchase: Purchase; onAgain: () => void }) {
   const { account } = useAccount();
   const { plan, premium, payout, txHash } = purchase;

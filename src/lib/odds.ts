@@ -89,7 +89,6 @@ export async function costHistories<Key>(wanted: Map<Key, Side[]>, hours = HISTO
   return histories;
 }
 
-/** What $1 of this cover has cost to buy outright over time. */
 export async function costHistory(legs: Side[]): Promise<CostPoint[]> {
   return (await costHistories(new Map([[0, legs]]))).get(0) ?? [];
 }
