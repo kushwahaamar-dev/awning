@@ -10,8 +10,8 @@ const call = async (method, params) => (await (await fetch(rpc, { method: "POST"
 
 const env = Object.fromEntries(readFileSync(`${appDir}/.env.development.local`, "utf8").split("\n").filter(Boolean).map((l) => l.split("=")));
 const source = readFileSync(`${appDir}/quicknode/filter.js`, "utf8")
-  .replace("0x0000000000000000000000000000000000000001", env.NEXT_PUBLIC_MANDATE_ADDRESS.toLowerCase())
-  .replace("0x0000000000000000000000000000000000000002", env.NEXT_PUBLIC_POOL_ADDRESS.toLowerCase());
+  .replace(/const MANDATE = "0x[0-9a-f]+"/, `const MANDATE = "${env.NEXT_PUBLIC_MANDATE_ADDRESS.toLowerCase()}"`)
+  .replace(/const POOL = "0x[0-9a-f]+"/, `const POOL = "${env.NEXT_PUBLIC_POOL_ADDRESS.toLowerCase()}"`);
 const main = new Function(`${source}; return main;`)();
 
 const latest = Number(await call("eth_blockNumber", []));

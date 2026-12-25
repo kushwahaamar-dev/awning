@@ -125,13 +125,17 @@ function sawThen({ facts }: Decision) {
 function StandingOrders({ account }: { account: Account }) {
   const { owner, refresh } = useAccount();
   const [stopping, setStopping] = useState<number | null>(null);
+  const [stopError, setStopError] = useState<string | null>(null);
   if (account.standing.length === 0) return null;
 
   async function stop(id: number) {
     setStopping(id);
+    setStopError(null);
     try {
       await post(`/api/standing/${id}/stop`, { owner });
       await refresh();
+    } catch (e) {
+      setStopError(plain(e));
     } finally {
       setStopping(null);
     }
@@ -144,6 +148,7 @@ function StandingOrders({ account }: { account: Account }) {
         What you&rsquo;ve left with the agent
       </h2>
       <p className="copy mt-4">Each day it decides whether cover is worth buying, and says why.</p>
+      {stopError && <p className="note note-bad mt-4 text-sm">{stopError}</p>}
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
         {account.standing.map((order) => (
           <article key={order.id} className="panel flex flex-col">
