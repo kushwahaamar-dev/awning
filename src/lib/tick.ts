@@ -2,11 +2,15 @@ import { after } from "next/server";
 import { runStanding } from "./agent/standing";
 import { settleOpenCovers } from "./covers/service";
 import { keepListings } from "./gemini/lastGood";
-import { catchUp } from "./ledger/ingest";
+import { BACKGROUND, catchUp } from "./ledger/ingest";
 import { recordOdds } from "./odds";
 
 let running = false;
 let last = 0;
+
+// Last, so a long walk over a backlog never holds up settling a cover. A visitor's request gives up after a few
+// seconds and leaves the rest to this; it saves its place as it goes, so what one pass can't finish the next does.
+const readChain = () => catchUp({ fresh: true, ...BACKGROUND });
 
 /**
  * One pass of the background work: settle what has resolved, let the agent look after standing
@@ -20,7 +24,7 @@ export async function tick(origin: string) {
   // a night when Gemini's listings can't be read. The first thing to go wrong is reported once all are done.
   const failures: unknown[] = [];
   try {
-    for (const work of [settleOpenCovers, () => runStanding(origin), recordOdds, keepListings, catchUp]) {
+    for (const work of [settleOpenCovers, () => runStanding(origin), recordOdds, keepListings, readChain]) {
       await work().catch((error) => failures.push(error));
     }
   } finally {
