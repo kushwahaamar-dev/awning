@@ -29,12 +29,7 @@ async function ask(url: URL): Promise<Daily> {
   }
 }
 
-/**
- * The daily high at a station for each day in a span, in °F, from Open-Meteo's archive. This is a
- * reanalysis for the station's location, not the station's own log, so a day can differ from the
- * official reading by a degree or two.
- */
-export async function dailyHighs(station: Station, from: string, to: string): Promise<Map<string, number>> {
+async function fetchHighs(station: Station, from: string, to: string): Promise<ReadonlyMap<string, number>> {
   const parts = await Promise.all(
     stretches(from, to).map(([start, end]) => {
       const url = new URL("https://archive-api.open-meteo.com/v1/archive");
@@ -59,4 +54,36 @@ export async function dailyHighs(station: Station, from: string, to: string): Pr
     });
   }
   return highs;
+}
+
+// Spans already asked for, kept so that one sample click after another does not ask the archive for the same year again.
+// The archive trails the present by a few days and the newest days can be revised once better data lands, so a span that
+// reaches up to the present is kept briefly and an older one for the day. Uploaded sales choose their own spans, hence the cap.
+const MAX_SPANS = 24;
+const RECENT_DAYS = 14;
+const RECENT_KEPT_MS = 3 * 3_600_000;
+const OLD_KEPT_MS = 24 * 3_600_000;
+const spans = new Map<string, { highs: Promise<ReadonlyMap<string, number>>; until: number }>();
+
+/**
+ * The daily high at a station for each day in a span, in °F, from Open-Meteo's archive. This is a
+ * reanalysis for the station's location, not the station's own log, so a day can differ from the
+ * official reading by a degree or two. Asked for the same span again, it answers from the first
+ * ask (a request still under way is shared, a failed one is forgotten). The map is shared, so it is read-only.
+ */
+export function dailyHighs(station: Station, from: string, to: string): Promise<ReadonlyMap<string, number>> {
+  const key = `${station.id} ${from} ${to}`;
+  const now = Date.now();
+  const kept = spans.get(key);
+  if (kept && kept.until > now) return kept.highs;
+
+  spans.delete(key);
+  if (spans.size >= MAX_SPANS) spans.delete(spans.keys().next().value!);
+  const recent = Date.parse(to) > now - RECENT_DAYS * DAY_MS;
+  const entry = { highs: fetchHighs(station, from, to), until: now + (recent ? RECENT_KEPT_MS : OLD_KEPT_MS) };
+  spans.set(key, entry);
+  entry.highs.catch(() => {
+    if (spans.get(key) === entry) spans.delete(key);
+  });
+  return entry.highs;
 }

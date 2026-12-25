@@ -36,7 +36,7 @@ async function settlementStation(city: string, list: MarketSource): Promise<Stat
 const SAMPLE_HOME = "Austin";
 const SAMPLE_TRIES = 4;
 
-const join = (rows: Sale[], highs: Map<string, number>) =>
+const join = (rows: Sale[], highs: ReadonlyMap<string, number>) =>
   rows.flatMap(({ day, amount }) => {
     const high = highs.get(day);
     return high === undefined ? [] : [{ day, amount, high }];
@@ -77,7 +77,7 @@ export async function discover(where: string, sales: Sale[] | null, list: Market
 
   let city = where;
   let station: Station;
-  let highs: Map<string, number>;
+  let highs: ReadonlyMap<string, number>;
   let rows: Sale[];
   if (sales) {
     station = await settlementStation(city, list);
