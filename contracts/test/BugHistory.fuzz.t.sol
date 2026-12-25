@@ -129,7 +129,9 @@ contract BugHistoryFuzzTest is Test {
 
         // Attacker front-runs the exact same hedgeId
         vm.prank(attackerAgent);
-        assertTrue(mandate.openHedge(attacker, hedgeId, address(pool), premium, payout, MARKET, 0, ""));
+        assertTrue(
+            mandate.openHedge(attacker, hedgeId, address(pool), premium, payout, MARKET, 0, "")
+        );
         assertFalse(pool.taken(hedgeId));
 
         // Rejecting attacker's stray hedge refunds attacker without closing owner's live offer
@@ -172,7 +174,11 @@ contract BugHistoryFuzzTest is Test {
         uint256 maxWBefore = pool.maxWithdraw(backer);
 
         vm.prank(agent);
-        assertTrue(mandate.openHedge(owner, hedgeId, address(pool), strayPremium, strayPayout, MARKET, 0, ""));
+        assertTrue(
+            mandate.openHedge(
+                owner, hedgeId, address(pool), strayPremium, strayPayout, MARKET, 0, ""
+            )
+        );
 
         assertEq(pool.totalAssets(), assetsBefore);
         assertEq(pool.freeAssets(), freeBefore);
@@ -204,7 +210,14 @@ contract BugHistoryFuzzTest is Test {
         vm.startPrank(owner);
         usdc.approve(address(mandate), premium);
         mandate.deposit(premium);
-        mandate.setPolicy(agent, uint64(block.timestamp + 30 days), 0, type(uint96).max, type(uint96).max, type(uint96).max);
+        mandate.setPolicy(
+            agent,
+            uint64(block.timestamp + 30 days),
+            0,
+            type(uint96).max,
+            type(uint96).max,
+            type(uint96).max
+        );
         mandate.setVenue(venue, true);
         vm.stopPrank();
 
