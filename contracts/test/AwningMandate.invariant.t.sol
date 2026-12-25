@@ -24,10 +24,6 @@ contract MandateHandler is Test {
     uint96[OWNERS] public ghostCap;
     /// highest cap that was in force at any point during a given UTC day, per owner
     mapping(uint256 ownerIdx => mapping(uint256 day => uint256)) public ghostMaxCapOnDay;
-    uint256 public ghostFloatSuccesses;
-    uint256 public ghostHedgesOpened;
-    uint256 public ghostHedgesClosed;
-    uint256 public ghostBlocked;
 
     bytes32[] public openIds;
     mapping(bytes32 id => address) public ownerOf;
@@ -124,9 +120,7 @@ contract MandateHandler is Test {
     function drawFloat(uint256 ownerSeed, uint256 amount) external {
         uint256 i = ownerSeed % OWNERS;
         vm.prank(agents[i]);
-        bool ok = mandate.drawFloat(owners[i], bound(amount, 1, 120e6), bytes32(nextId++));
-        if (ok) ++ghostFloatSuccesses;
-        else ++ghostBlocked;
+        mandate.drawFloat(owners[i], bound(amount, 1, 120e6), bytes32(nextId++));
     }
 
     function openHedge(
@@ -147,9 +141,6 @@ contract MandateHandler is Test {
         if (ok) {
             openIds.push(bytes32(nextId));
             ownerOf[bytes32(nextId)] = owners[i];
-            ++ghostHedgesOpened;
-        } else {
-            ++ghostBlocked;
         }
     }
 
@@ -187,7 +178,6 @@ contract MandateHandler is Test {
 
         openIds[idx] = openIds[openIds.length - 1];
         openIds.pop();
-        ++ghostHedgesClosed;
     }
 
     function ownersLength() external pure returns (uint256) {
