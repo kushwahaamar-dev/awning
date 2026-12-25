@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { address, fail, readBody } from "@/lib/api/respond";
 import { requireOwner } from "@/lib/api/session";
-import { forecastBuckets } from "@/lib/desk/forecast";
+import { previewForecast } from "@/lib/desk/preview";
 import { secondOpinion } from "@/lib/desk/second-opinion";
 import { lastGoodMarkets } from "@/lib/gemini/lastGood";
 import { exposureSchema } from "@/lib/hedge/exposure";
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
           if (opinion) return { ...opinion.forecast, paid: opinion.paid };
         }
         if (market.subject.family === "temperature") {
-          const preview = await forecastBuckets(market).catch(() => null);
+          const preview = await previewForecast(market).catch(() => null);
           if (preview) return { ...preview, paid: 0 };
         }
         return null;
