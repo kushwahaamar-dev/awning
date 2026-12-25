@@ -288,13 +288,15 @@ function HijackTest() {
 type Feed = { on: boolean; events: number; lastAt: string | null };
 const fetchFeed = async (url: string): Promise<Feed | null> => (await (await fetch(url)).json()).feed ?? null;
 const FRESH_MS = 90_000;
+// Every request to /api/stats also lets the once-a-minute background pass run, so this has to stay well under a minute.
+const FEED_POLL_MS = 15_000;
 
 /** Where the events on this page come from: pushed by the QuickNode Stream, or read from the chain while it is quiet. */
 function FeedSource() {
-  const { data: feed } = useSWR("/api/stats#feed", () => fetchFeed("/api/stats"), { refreshInterval: 5_000 });
+  const { data: feed } = useSWR("/api/stats#feed", () => fetchFeed("/api/stats"), { refreshInterval: FEED_POLL_MS });
   if (!feed?.on) return null;
   if (!feed.lastAt) return <p className="status mt-4">QuickNode Stream connected, waiting for its first event</p>;
-  // The page asks again every few seconds, so the chain's clock is close enough to the browser's.
+  // The page asks again every 15 seconds, so the chain's clock is close enough to the browser's.
   const live = new Date(feed.lastAt).getTime() > new Date().getTime() - FRESH_MS;
   return (
     <p className={`status mt-4 whitespace-normal ${live ? "status-good status-live" : ""}`}>
