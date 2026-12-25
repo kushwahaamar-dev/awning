@@ -7,10 +7,17 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getDb } from "./index";
 
+const migration = vi.hoisted(() => ({ fail: false }));
+vi.mock("drizzle-orm/pglite/migrator", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("drizzle-orm/pglite/migrator")>();
+  return { ...actual, migrate: (...args: Parameters<typeof actual.migrate>) => (migration.fail ? Promise.reject(new Error("migration lost a race")) : actual.migrate(...args)) };
+});
+
 const globals = globalThis as { awningDb?: Promise<unknown> };
 const full = path.join(process.cwd(), "drizzle");
 
 afterEach(() => {
+  migration.fail = false;
   globals.awningDb = undefined;
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
@@ -29,6 +36,16 @@ describe("getDb", () => {
     const db = await getDb();
     expect(await db.execute("select 1 as one")).toBeTruthy();
     expect(await getDb()).toBe(db);
+  });
+
+  it("closes what a failed connection opened, and a failing close does not hide the first error", async () => {
+    vi.stubEnv("DATABASE_URL", "");
+    vi.stubEnv("AWNING_DATA_DIR", "memory://closed");
+    const close = vi.spyOn(PGlite.prototype, "close").mockRejectedValue(new Error("already closed"));
+    migration.fail = true;
+    await expect(getDb()).rejects.toThrow("migration lost a race");
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(globals.awningDb).toBeUndefined();
   });
 
   it("keeps one connection while it works", async () => {

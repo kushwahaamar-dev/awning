@@ -1,6 +1,6 @@
 import { parseEventLogs, type Hex, type Log } from "viem";
 import { awningMandateAbi, awningPoolAbi } from "../chain/abi";
-import { BLOCK_REASONS, chain, deployBlock, fromUnits, mandateAddress, poolAddress } from "../chain/config";
+import { BLOCK_REASONS, chain, deployBlock, isLocalChain, fromUnits, mandateAddress, poolAddress } from "../chain/config";
 import { publicClient } from "../chain/server";
 import { getDb, ledger, scanState } from "../db";
 import { streamIsFeeding } from "./source";
@@ -62,16 +62,23 @@ const CHUNK = 5_000n;
 const MIN_GAP_MS = 2_000;
 /** The most a visitor's request waits for the chain to be read, joining a walk already running or not. */
 export const VISITOR_BUDGET_MS = 3_000;
-/** How long one background pass may keep walking. A backlog the pass can't finish is carried on by the next. */
-export const BACKGROUND_BUDGET_MS = 180_000;
-// The saved position trails the block just read, so a node that answers a few blocks behind is read again.
-const SAVE_LAG = 100n;
+/** A visitor's request reads two chunks at most; a bigger backlog is left to the background pass. */
+export const VISITOR_CHUNKS = 2;
+/**
+ * What the background pass may do. It walks up to two minutes, so the work before it in a tick has room inside
+ * the 300 s limit, and a backlog it can't finish is carried on by the next pass. It starts a chunk at most every
+ * 500 ms (the public endpoint allows only a few requests a second, and visitors' reads need most of them).
+ */
+export const BACKGROUND = { budgetMs: 120_000, maxChunks: Infinity, paceMs: 500 };
+// The saved position trails the block just read, so a node that answers behind the block number it reported
+// (a load-balanced endpoint) is read again. 2,000 blocks is about 17 minutes at 0.5 s a block, and costs a cold start one chunk.
+const SAVE_LAG = 2_000n;
 // One write per this many blocks of progress, not one per refresh.
 const SAVE_EVERY = 1_000n;
 
-type Scan = { to: bigint | null; saved: bigint | null; overwrite: boolean; at: number; running: Promise<void> | null };
+type Scan = { to: bigint | null; remaining: bigint; saved: bigint | null; overwrite: boolean; at: number; running: Promise<void> | null };
 const globals = globalThis as { awningScan?: Scan };
-const scan = (globals.awningScan ??= { to: null, saved: null, overwrite: false, at: 0, running: null });
+const scan = (globals.awningScan ??= { to: null, remaining: 0n, saved: null, overwrite: false, at: 0, running: null });
 
 const isRunning = () => scan.running !== null;
 
@@ -82,14 +89,20 @@ function within<T>(promise: Promise<T>, ms: number) {
   return Promise.race([promise, late]).finally(() => clearTimeout(timer));
 }
 
+export type PollOptions = { fresh?: boolean; budgetMs?: number; maxChunks?: number; paceMs?: number };
+
 /**
  * Local stand-in for QuickNode Streams: reads the two contracts' logs since the last block read.
  * @param fresh the caller has just sent a transaction and needs it in the ledger before it answers
  * @param budgetMs the most this call waits, and walks, in total. Near the head one read is all it takes.
+ * @param maxChunks the most 5,000-block reads this call makes
+ * @param paceMs the least time from the start of one chunk to the start of the next
  */
-export async function pollChain({ fresh = false, budgetMs = VISITOR_BUDGET_MS } = {}) {
+export async function pollChain({ fresh = false, budgetMs = VISITOR_BUDGET_MS, maxChunks = VISITOR_CHUNKS, paceMs = 0 }: PollOptions = {}) {
   const deadline = Date.now() + budgetMs;
   if (scan.running) {
+    // A walk far behind the head will not be finished by waiting; answer from what is stored.
+    if (!fresh && scan.remaining > CHUNK * BigInt(VISITOR_CHUNKS)) return;
     await within(scan.running.catch(() => {}), budgetMs);
     // A read that began before the caller's transaction may have missed it.
     if (!fresh) return;
@@ -98,24 +111,24 @@ export async function pollChain({ fresh = false, budgetMs = VISITOR_BUDGET_MS } 
     if (isRunning()) return;
   }
   if (!fresh && Date.now() - scan.at < MIN_GAP_MS) return;
-  if (Date.now() >= deadline) return;
-  const run = readNewLogs(deadline).finally(() => {
+  const run = readNewLogs(deadline, maxChunks, paceMs).finally(() => {
     scan.at = Date.now();
+    scan.remaining = 0n;
     scan.running = null;
   });
   scan.running = run;
-  // A caller that has stopped waiting must not turn a failed read into an unhandled rejection.
-  run.catch(() => {});
+  // within() listens to the read, so a read that fails after its caller stopped waiting is not an unhandled rejection.
   return within(run, deadline - Date.now());
 }
 
-async function readNewLogs(deadline: number) {
+async function readNewLogs(deadline: number, maxChunks: number, paceMs: number) {
   // Uncached: this runs straight after the agent's own transactions, and viem would otherwise answer
   // from a block number a few seconds old and miss them.
   const latest = await publicClient.getBlockNumber({ cacheTime: 0 });
   let from = scan.to !== null ? scan.to + 1n : await startingBlock();
-  // A local chain restarts from block zero while this process, or the database, remembers the old one.
-  if (from > latest + 1n) {
+  // Only a local chain starts again from block zero. On a public one a head behind the position is a load-balanced
+  // node answering a block or two late, and there is simply nothing to read until it catches up.
+  if (isLocalChain && from > latest + 1n) {
     from = 0n;
     scan.overwrite = true;
     await remember(0n);
@@ -123,7 +136,11 @@ async function readNewLogs(deadline: number) {
 
   const start = from;
   let reached: bigint | null = null;
-  for (; from <= latest && Date.now() < deadline; from += CHUNK) {
+  let walked = 0;
+  scan.remaining = latest - from + 1n;
+  // The first chunk is read whatever the clock says: a caller that waited for another read still gets its own.
+  for (; from <= latest && (reached === null || (Date.now() < deadline && walked < maxChunks)); from += CHUNK) {
+    const began = Date.now();
     const to = from + CHUNK - 1n < latest ? from + CHUNK - 1n : latest;
     const logs = await publicClient.getLogs({ address: [mandateAddress, poolAddress], fromBlock: from, toBlock: to });
     const timestamps = new Map<bigint, number>();
@@ -133,7 +150,10 @@ async function readNewLogs(deadline: number) {
     await ingest(logs, timestamps);
     // Remembered as it goes, so a quiet chain isn't read again from the last event every time.
     scan.to = reached = to;
+    scan.remaining = latest - to;
+    walked++;
     if (scan.saved === null || trailing(to) - scan.saved >= SAVE_EVERY) await remember(trailing(to));
+    if (paceMs && to < latest) await new Promise((resolve) => setTimeout(resolve, Math.max(paceMs - (Date.now() - began), 0)));
   }
   // The end of a walk across a gap is kept even when it is less than a step past the last save.
   if (reached !== null && reached - start + 1n >= SAVE_EVERY && (scan.saved === null || trailing(reached) > scan.saved)) await remember(trailing(reached));
@@ -189,9 +209,9 @@ async function lastStoredBlock() {
  * Brings the ledger up to date when no Stream is doing it. A read that fails is logged, not thrown:
  * the events are still on the chain and the next pass picks them up.
  */
-export async function catchUp({ fresh = false, budgetMs }: { fresh?: boolean; budgetMs?: number } = {}) {
+export async function catchUp(options: PollOptions = {}) {
   if (streamIsFeeding()) return;
-  await pollChain({ fresh, budgetMs }).catch((error) => console.error("could not read new events from the chain", error));
+  await pollChain(options).catch((error) => console.error("could not read new events from the chain", error));
 }
 
 export async function recentActivity(owner: string, limit = 60) {

@@ -2,7 +2,7 @@ import { after } from "next/server";
 import { runStanding } from "./agent/standing";
 import { settleOpenCovers } from "./covers/service";
 import { keepListings } from "./gemini/lastGood";
-import { BACKGROUND_BUDGET_MS, catchUp } from "./ledger/ingest";
+import { BACKGROUND, catchUp } from "./ledger/ingest";
 import { recordOdds } from "./odds";
 
 let running = false;
@@ -10,7 +10,7 @@ let last = 0;
 
 // Last, so a long walk over a backlog never holds up settling a cover. A visitor's request gives up after a few
 // seconds and leaves the rest to this; it saves its place as it goes, so what one pass can't finish the next does.
-const readChain = () => catchUp({ fresh: true, budgetMs: BACKGROUND_BUDGET_MS });
+const readChain = () => catchUp({ fresh: true, ...BACKGROUND });
 
 /**
  * One pass of the background work: settle what has resolved, let the agent look after standing
