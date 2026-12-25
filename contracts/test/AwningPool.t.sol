@@ -68,8 +68,6 @@ contract AwningPoolTest is Test {
         (,,,,, status,) = pool.offers(id);
     }
 
-    // --- offering ---
-
     function test_offer_locks_the_whole_payout() public {
         _offer(H1);
         assertEq(pool.locked(), PAYOUT);
@@ -121,8 +119,6 @@ contract AwningPoolTest is Test {
         pool.offer(H2, owner, PREMIUM, 7e6, keccak256("other"), takeBy, resolveBy);
         vm.stopPrank();
     }
-
-    // --- taking and settling ---
 
     function test_taken_once_the_mandate_pays_on_exact_terms() public {
         _offer(H1);
@@ -210,8 +206,6 @@ contract AwningPoolTest is Test {
         assertEq(pool.locked(), 0);
     }
 
-    // --- offers nobody took ---
-
     function test_lapse_unlocks_an_offer_after_its_deadline() public {
         _offer(H1);
         vm.expectRevert(AwningPool.StillOpen.selector);
@@ -231,8 +225,6 @@ contract AwningPoolTest is Test {
         vm.expectRevert(AwningPool.AlreadyTaken.selector);
         pool.lapse(H1);
     }
-
-    // --- premiums that reach the pool without a matching offer ---
 
     function test_reject_refunds_a_premium_sent_with_no_offer() public {
         uint256 vaultBefore = mandate.balanceOf(owner);
@@ -354,8 +346,6 @@ contract AwningPoolTest is Test {
         pool.reject(owner, H1);
     }
 
-    // --- depositors ---
-
     function test_backers_cannot_withdraw_what_is_locked() public {
         vm.prank(underwriter);
         pool.offer(H1, owner, PREMIUM, uint96(SEED / 2), MARKET, takeBy, resolveBy);
@@ -388,8 +378,6 @@ contract AwningPoolTest is Test {
         pool.settle(H1, true, EVIDENCE);
         assertApproxEqAbs(pool.maxWithdraw(backer), SEED + PREMIUM - PAYOUT, 1);
     }
-
-    // --- fuzz ---
 
     function testFuzz_the_pool_always_holds_what_it_has_locked(
         uint96 payout,

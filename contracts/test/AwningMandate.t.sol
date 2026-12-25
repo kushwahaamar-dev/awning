@@ -171,8 +171,6 @@ contract AwningMandateTest is Test {
         assertEq(usdc.balanceOf(address(mandate)), usdcBefore, "contract usdc changed");
     }
 
-    // ---------------------------------------------------------------- owner functions
-
     function test_deposit_creditsVaultAndPullsUsdc() public {
         usdc.mint(owner, 5e6);
         vm.expectEmit(true, false, false, true, address(mandate));
@@ -292,8 +290,6 @@ contract AwningMandateTest is Test {
         vm.expectRevert(AwningMandate.ZeroAddress.selector);
         new AwningMandate(MockUSDC(address(0)));
     }
-
-    // ---------------------------------------------------------------- drawFloat
 
     function test_drawFloat_movesUsdcToAgentAndEmits() public {
         vm.expectEmit(true, true, false, true, address(mandate));
@@ -522,8 +518,6 @@ contract AwningMandateTest is Test {
         assertFalse(mandate.drawFloat(owner, 1, PURPOSE));
     }
 
-    // ---------------------------------------------------------------- openHedge: allowed paths
-
     function test_openHedge_unapprovedUnderThreshold() public {
         vm.expectEmit(true, true, true, true, address(mandate));
         emit HedgeOpened(H1, owner, venue, 20e6, 80e6, MARKET, false);
@@ -586,8 +580,6 @@ contract AwningMandateTest is Test {
         assertEq(usdc.balanceOf(venue), 60e6);
         assertEq(mandate.balanceOf(acct), DEPOSIT - 60e6);
     }
-
-    // ---------------------------------------------------------------- openHedge: reverts
 
     function test_openHedge_revertsForNonAgent() public {
         vm.prank(attacker);
@@ -850,8 +842,6 @@ contract AwningMandateTest is Test {
         assertFalse(_openSigned(owner, ownerKey, H1, premium));
     }
 
-    // ---------------------------------------------------------------- closeHedge
-
     function _venueFundsAndApproves(uint256 amount) internal {
         usdc.mint(venue, amount);
         vm.prank(venue);
@@ -1014,8 +1004,6 @@ contract AwningMandateTest is Test {
         assertEq(mandate.balanceOf(owner), DEPOSIT - 20e6 + 50e6);
     }
 
-    // ---------------------------------------------------------------- rollover
-
     function test_premiumPeriodRollover() public {
         for (uint256 i; i < 3; ++i) {
             assertTrue(_openSigned(owner, ownerKey, keccak256(abi.encode("p", i)), 100e6));
@@ -1039,8 +1027,6 @@ contract AwningMandateTest is Test {
         assertEq(f, 0);
         assertEq(p, PERIOD_CAP - 20e6);
     }
-
-    // ---------------------------------------------------------------- limits
 
     function test_limits_freshPolicy() public view {
         (uint256 f, uint256 p, uint256 u) = mandate.limits(owner);
@@ -1101,8 +1087,6 @@ contract AwningMandateTest is Test {
         assertEq(f, 0);
     }
 
-    // ---------------------------------------------------------------- EIP-712
-
     function test_hashHedgeApproval_matchesIndependentComputation() public view {
         bytes32 structHash = keccak256(
             abi.encode(
@@ -1143,8 +1127,6 @@ contract AwningMandateTest is Test {
             "cached domain ignores chain fork"
         );
     }
-
-    // ---------------------------------------------------------------- fuzz
 
     /// limits().floatRemainingToday is the exact answer to "how much can a hijacked agent take
     /// right now": a draw succeeds iff it is within it.

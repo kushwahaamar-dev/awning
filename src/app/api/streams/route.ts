@@ -48,7 +48,13 @@ export async function POST(request: Request) {
   if (!signedByQuickNode(request, body, token)) return Response.json({ error: "bad signature" }, { status: 401 });
 
   // The signature has been checked, so this is QuickNode's own payload; still, parse defensively.
-  const parsed = bodySchema.safeParse(JSON.parse(body));
+  let json: unknown;
+  try {
+    json = JSON.parse(body);
+  } catch {
+    return Response.json({ error: "body is not JSON" }, { status: 400 });
+  }
+  const parsed = bodySchema.safeParse(json);
   if (!parsed.success) return Response.json({ error: z.prettifyError(parsed.error) }, { status: 400 });
 
   try {

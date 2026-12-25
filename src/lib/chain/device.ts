@@ -33,8 +33,12 @@ export async function sessionToken(): Promise<string> {
   const saved = localStorage.getItem(SESSION_KEY);
   const account = deviceAccount();
   if (saved) {
-    const { owner, expires } = JSON.parse(atob(saved));
-    if (owner === account.address && expires > Date.now() / 1000 + 60) return saved;
+    try {
+      const { owner, expires } = JSON.parse(atob(saved));
+      if (owner === account.address && expires > Date.now() / 1000 + 60) return saved;
+    } catch {
+      // A damaged saved session is replaced by a fresh one below.
+    }
   }
   const expires = Math.floor(Date.now() / 1000) + SESSION_SECONDS;
   const signature = await account.signMessage({ message: sessionMessage(account.address, expires) });

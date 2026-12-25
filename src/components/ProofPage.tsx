@@ -6,6 +6,7 @@ import useSWR from "swr";
 import type { Proof } from "@/app/api/proof/route";
 import { DESTINATIONS } from "@/lib/chain/cctp";
 import { ago, cents, usd } from "@/lib/format";
+import { fetchFee } from "./CashOut";
 import { useCities } from "./PriceMap";
 import { Receipt, useProof, type TimedProof } from "./Proof";
 import { quoteLink, useExamples } from "./Risks";
@@ -25,12 +26,6 @@ export type Running = {
   forecastPrice: number;
 };
 
-// The same address and shape the cash-out form reads, so one reading serves whichever page asked first.
-const fetchFee = async (url: string): Promise<number> => {
-  const data = await (await fetch(url)).json();
-  if (typeof data.fee !== "number") throw new Error(data.error ?? "Circle didn’t quote a fee.");
-  return data.fee;
-};
 // The chain whose delivery fee is asked for, as proof that Circle is answering.
 const [QUOTED] = DESTINATIONS;
 const REACHES = new Intl.ListFormat("en-GB", { type: "disjunction" }).format(DESTINATIONS.map((chain) => chain.name));

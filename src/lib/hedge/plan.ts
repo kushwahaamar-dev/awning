@@ -21,7 +21,6 @@ export type CoverPlan = {
   forecast: { odds: number; members: number; model: string; paid: number; probability?: Record<string, number> } | null;
 };
 
-/** Per-contract Yes probabilities for a market, with what they cost to obtain. */
 export type FairValue = { probability: Record<string, number>; members: number; model: string; paid: number };
 
 const orderOf = (c: MarketRow) => (c.outcome.kind === "range" ? (c.outcome.lo ?? (c.outcome.hi !== null ? c.outcome.hi - 1e6 : 0)) : 0);

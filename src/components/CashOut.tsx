@@ -9,7 +9,7 @@ import { cents } from "@/lib/format";
 import { useAccount } from "./account";
 import { plain } from "@/lib/words";
 
-const fetchFee = async (url: string): Promise<number> => {
+export const fetchFee = async (url: string): Promise<number> => {
   const data = await (await fetch(url)).json();
   if (typeof data.fee !== "number") throw new Error(data.error ?? "Circle didn’t quote a fee.");
   return data.fee;
