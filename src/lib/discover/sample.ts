@@ -13,7 +13,7 @@ const COLD_SHARE = 0.12;
  * or else the coldest eighth of the year. It exists so the analysis can be tried without a sales
  * file, and it is always labelled as a sample.
  */
-export function sampleSales(highs: Map<string, number>, coldAt?: number): Sale[] {
+export function sampleSales(highs: ReadonlyMap<string, number>, coldAt?: number): Sale[] {
   const sorted = [...highs.values()].map(Math.round).sort((a, b) => a - b);
   const cold = coldAt ?? sorted[Math.floor(sorted.length * COLD_SHARE)];
   const next = random(20261113);
