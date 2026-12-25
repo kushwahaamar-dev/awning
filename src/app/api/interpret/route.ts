@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { limit } from "@/lib/api/limit";
 import { fail, readBody } from "@/lib/api/respond";
 import { getDb, gaps } from "@/lib/db";
 import { lastGoodMarkets } from "@/lib/gemini/lastGood";
@@ -13,6 +14,8 @@ const bodySchema = z.object({
 export async function POST(request: Request) {
   const body = await readBody(request, bodySchema);
   if (body instanceof Response) return body;
+  const refused = limit(request, "interpret");
+  if (refused) return refused;
 
   try {
     // What can be covered changes slowly, so a sentence can still be read when Gemini has gone quiet.
