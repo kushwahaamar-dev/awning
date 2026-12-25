@@ -15,7 +15,7 @@ export type Proof = {
   counts: { covers: number; refusals: number; paidOut: number };
 };
 
-type Row = typeof ledger.$inferSelect;
+type Row = Pick<typeof ledger.$inferSelect, "args" | "at" | "txHash">;
 const trace = (row: Row, note: string): Trace => ({ at: row.at.toISOString(), receipt: explorerTx(row.txHash), note });
 const dollars = (row: Row, key: string) => cents(row.args[key] as number);
 
@@ -36,7 +36,7 @@ function refusal(row: Row): Trace {
 export async function GET() {
   try {
     const db = await getDb();
-    const recent = (kind: string, limit: number) => db.select().from(ledger).where(eq(ledger.kind, kind)).orderBy(desc(ledger.blockNumber), desc(ledger.id)).limit(limit);
+    const recent = (kind: string, limit: number) => db.select({ args: ledger.args, at: ledger.at, txHash: ledger.txHash }).from(ledger).where(eq(ledger.kind, kind)).orderBy(desc(ledger.blockNumber), desc(ledger.id)).limit(limit);
     const [refused, draws, offers, premiums, closes, [streamed], hedged, [written], [paid], [everRefused], [recorded]] = await Promise.all([
       recent("Blocked", 1),
       recent("FloatDrawn", 24),
@@ -79,7 +79,9 @@ export async function GET() {
     if (streamed.last) evidence.stream = { at: streamed.last.toISOString(), receipt: null, note: `${streamed.n} events delivered` };
 
     const counts = { covers: written.n, refusals: everRefused.n, paidOut: Number(paid.total ?? 0) };
-    return Response.json({ refusals: refused.map(refusal), evidence, counts } satisfies Proof);
+    // The same for every visitor and only ever read by the page, so a shared cache may keep it for one poll.
+    // No stale-while-revalidate: someone who has just bought cover and opens the proof page should not see old evidence.
+    return Response.json({ refusals: refused.map(refusal), evidence, counts } satisfies Proof, { headers: { "cache-control": "public, s-maxage=30" } });
   } catch (error) {
     return fail(error);
   }
