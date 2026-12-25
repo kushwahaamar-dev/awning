@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useSyncExternalStore, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import useSWR from "swr";
 import type { Address } from "viem";
 import { SESSION_HEADER } from "@/lib/api/session-message";
@@ -67,6 +68,8 @@ type AccountState = {
 
 const AccountContext = createContext<AccountState | null>(null);
 const REFRESH_MS = 5_000;
+// The only pages that show the account as it changes. Everywhere else one fetch is enough to have it ready for them.
+const LIVE_PAGES = ["/app", "/agent"];
 
 async function fetchAccount(url: string): Promise<Account> {
   const res = await fetch(url, { headers: { [SESSION_HEADER]: await sessionToken() } });
@@ -80,8 +83,9 @@ const never = () => () => {};
 export function AccountProvider({ children }: { children: ReactNode }) {
   // The device key only exists in the browser, so there is no owner during server rendering.
   const owner = useSyncExternalStore(never, deviceAddress, () => null);
+  const pathname = usePathname();
   const { data, error, mutate } = useSWR(owner && `/api/account?owner=${owner}`, fetchAccount, {
-    refreshInterval: REFRESH_MS,
+    refreshInterval: LIVE_PAGES.includes(pathname) ? REFRESH_MS : 0,
     keepPreviousData: true,
   });
 
