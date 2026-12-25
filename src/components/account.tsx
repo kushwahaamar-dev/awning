@@ -6,6 +6,7 @@ import useSWR from "swr";
 import type { Address } from "viem";
 import { SESSION_HEADER } from "@/lib/api/session-message";
 import { deviceAddress, sessionToken } from "@/lib/chain/device";
+import { accountRefreshMs } from "@/lib/refresh";
 import type { Allowance, PoolState } from "@/lib/chain/server";
 import type { CoverStatus, DecisionFacts, DecisionKind, Order } from "@/lib/db/schema";
 import type { Exposure } from "@/lib/hedge/exposure";
@@ -67,9 +68,6 @@ type AccountState = {
 };
 
 const AccountContext = createContext<AccountState | null>(null);
-const REFRESH_MS = 5_000;
-// The only pages that show the account as it changes. Everywhere else one fetch is enough to have it ready for them.
-const LIVE_PAGES = ["/app", "/agent"];
 
 async function fetchAccount(url: string): Promise<Account> {
   const res = await fetch(url, { headers: { [SESSION_HEADER]: await sessionToken() } });
@@ -85,7 +83,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const owner = useSyncExternalStore(never, deviceAddress, () => null);
   const pathname = usePathname();
   const { data, error, mutate } = useSWR(owner && `/api/account?owner=${owner}`, fetchAccount, {
-    refreshInterval: LIVE_PAGES.includes(pathname) ? REFRESH_MS : 0,
+    refreshInterval: accountRefreshMs(pathname),
     keepPreviousData: true,
   });
 
